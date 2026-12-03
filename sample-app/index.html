@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Sample</title>
+<h1>Sample app</h1>
+<form id="greet-form">
+  <label for="name">Name</label> <input id="name" data-testid="name-input">
+  <button data-testid="greet">Greet</button>
+</form>
+<p data-testid="greeting"></p>
+<select data-testid="color"><option value="r">Red</option><option value="g">Green</option></select>
+<button data-testid="load">Load items</button>
+<button data-testid="locked" disabled>Locked</button>
+<ul data-testid="items"></ul>
+<button data-testid="attach">Attach file</button>
+<p data-testid="attached">No file</p>
+<button data-testid="new-note">New note</button>
+<h2>Files</h2>
+<input type="file" data-testid="file" aria-label="Document">
+<input type="file" data-testid="hidden-file" multiple hidden>
+<button data-testid="browse">Browse</button>
+<button data-testid="import">Import</button>
+<div data-testid="dropzone">Drop files here</div>
+<p data-testid="received">Nothing received</p>
+<script src="page.js"></script>

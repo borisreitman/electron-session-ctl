@@ -1,0 +1,4 @@
+# For direnv: enables the add-on in this folder only. Copy to .envrc, then run: direnv allow
+# The session that commands here go to, and the name of an app started here.
+export ELECTRON_SESSION_CTL_SESSION=esc-sample-app-dev
+if [ -f "$HOME/.electron-session-ctl/addon/auto.js" ]; then export NODE_OPTIONS="${NODE_OPTIONS:-} --require=\"$HOME/.electron-session-ctl/addon/auto.js\""; fi

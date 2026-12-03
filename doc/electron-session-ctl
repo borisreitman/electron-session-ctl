@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Global wrapper for electron-session-ctl: run it from any directory.
+#
+# Install:  cp doc/electron-session-ctl ~/bin/ && chmod +x ~/bin/electron-session-ctl
+# Then set ROOT below if your clone is somewhere else. ~/bin must be on your PATH.
+set -euo pipefail
+
+ROOT="${ELECTRON_SESSION_CTL_ROOT:-/Users/boris/work/electron-session-ctl}"   # <-- path to the repo
+
+if [ ! -f "$ROOT/cli/cli.js" ]; then
+    echo "electron-session-ctl: repository not found at $ROOT" >&2
+    exit 1
+fi
+
+exec node "$ROOT/cli/cli.js" "$@"

@@ -1,0 +1,21 @@
+{
+  "name": "electron-session-ctl",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Drive an Electron app from the shell, for integration tests",
+  "bin": {
+    "electron-session-ctl": "./cli/cli.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./hook": "./hook/index.js"
+  },
+  "scripts": {
+    "test": "node --test tests/e2e.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js"
+}
