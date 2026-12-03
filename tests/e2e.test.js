@@ -17,6 +17,7 @@ process.env.LOCALAPPDATA = path.join(process.env.HOME, 'AppData', 'Local')
 delete process.env.ELECTRON_RUN_AS_NODE
 delete process.env.ELECTRON_SESSION_CTL_SESSION
 delete process.env.ELECTRON_SESSION_CTL_USER_DATA
+const background = process.env.ELECTRON_SESSION_CTL_BACKGROUND === '1'
 // What the line from `addon env` sets, for the tests' home folder, whatever the shell running them has.
 const installed =
   process.platform === 'win32'
@@ -61,6 +62,28 @@ after(async () => {
   await quit('test').catch(() => {})
   for (const child of running) child.kill('SIGKILL')
   fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5 })
+})
+
+test('an app in the background takes no focus after its first window, and its windows stay visible', async () => {
+  const child = start(electron, [sample], { ELECTRON_SESSION_CTL_SESSION: 'behind', ELECTRON_SESSION_CTL_BACKGROUND: '1' })
+  const behind = await waitForApp({ session: 'behind' })
+  await pause(3000)
+  await behind.click('testid:new-note')
+  await behind.inWindow('url:note.html').wait()
+  await behind.inWindow('url:note.html').type('testid:note-input', 'unseen')
+  await behind.inWindow('url:note.html').focus()
+  const state = await behind.main((electron) =>
+    electron.BrowserWindow.getAllWindows().map((w) => ({ visible: w.isVisible(), focused: w.isFocused(), opacity: w.getOpacity() }))
+  )
+  const expected = { visible: true, focused: false, opacity: 1 }
+  assert.deepEqual(state, [expected, expected])
+  assert.deepEqual(JSON.parse((await cli('-s', 'behind', '-w', 'url:note.html', 'reveal')).out), { revealed: 2 })
+  assert.deepEqual(JSON.parse((await cli('-s', 'behind', 'hide')).out), { hidden: true })
+  const shot = path.join(scratch, 'behind.png')
+  assert.ok((await cli('-s', 'behind', '-w', 'url:note.html', 'screenshot', shot)).code === 0 && fs.statSync(shot).size > 0)
+  const exited = new Promise((resolve) => child.once('exit', resolve))
+  await quit('behind')
+  await exited
 })
 
 test('the app picked up the installed add-on', async () => {
@@ -197,7 +220,7 @@ test('files can be uploaded and dropped', async () => {
   await app.wait({ text: 'drop: a.txt=alpha, b two.txt=beta 名' })
 
   const { elements } = await app.snapshot()
-  const hidden = elements.find((e) => e.testid === 'hidden-file')
+  const behind = elements.find((e) => e.testid === 'hidden-file')
   assert.equal(hidden.hidden, true)
   await app.upload(hidden.ref, a)
   await app.wait({ text: 'hidden-file: a.txt=alpha' })

@@ -42,6 +42,8 @@ class App {
 
   status() { return this.call('status') }
   focus() { return this.call('focus') }
+  reveal() { return this.call('reveal') }
+  hide() { return this.call('hide') }
   close() { return this.call('close') }
   windows() { return this.call('windows') }
   snapshot() { return this.call('snapshot') }

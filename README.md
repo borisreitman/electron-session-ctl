@@ -161,6 +161,33 @@ For tests in Node, see [From Node tests](#from-node-tests). To replace repeated 
 | `No answer ... Is a native dialog open` | close the dialog by hand; next time [queue an answer](#dialogs) first |
 | `No running session` | see that the app is running, was started from a shell with [the line](#the-add-on) (with direnv, from the app's folder), and that `addon status` says `installed` and `enabled` |
 
+## Running in the background
+
+So that tests do not interrupt your typing, start the app with `ELECTRON_SESSION_CTL_BACKGROUND=1`, or call
+`start({ background: true })`:
+
+```bash
+ELECTRON_SESSION_CTL_BACKGROUND=1 npx electron .
+```
+
+The app's first window comes to the front, so that you know the app is running. After 1.5 s the app takes the focus no
+more: its windows stay visible, and commands work as usual. The app's code is not changed or patched.
+
+- **macOS:** the app's activation policy becomes `prohibited`, so it cannot become the active app, and its later windows
+  open behind the active app's. It has no Dock icon, is not in the app switcher, and `focus` has no effect. Asking the system to
+  switch to it does not work either.
+- **Windows and Linux:** each later window is made unable to take the focus. Not tried.
+
+To look at an app in the background, reveal it, and hide it when you are done:
+
+```bash
+electron-session-ctl -s sample-test reveal     # to the front, and back in the Dock and the app switcher
+electron-session-ctl -s sample-test hide       # in the background again
+```
+
+While revealed, the app is an ordinary one: a test running then can take the focus. `-w` picks the window that `reveal`
+brings forward. `hide` also puts an app in the background that was not started there.
+
 ## The add-on
 
 | Command | What it does |
@@ -280,6 +307,7 @@ For one project, put the `export` line in its `.envrc`, as
 | `quit`, `sessions` | stop it (killed after `--timeout`, 10 s); list running apps |
 | `status`, `windows` | app, versions, windows |
 | `focus`, `close` | bring a window to the front; close it as its close button would |
+| `reveal`, `hide` | bring an app that is [in the background](#running-in-the-background) forward; send it back |
 | `snapshot [--text]` | controls on screen, with refs |
 | `find <target>`, `text` | matching elements; the visible text |
 | `click <target>` | refused if disabled or covered |

@@ -15,6 +15,7 @@ const { keyEvents } = require('./keys.js')
 const STARTED = Symbol.for('electron-session-ctl.hook')
 const WORLD = 991 // the isolated world the page agent lives in
 const KEEP = 1000 // console messages and dialog calls
+const POPUP_MS = 1500 // how long a background app may take the focus after its first window
 
 function start(options = {}) {
   if (globalThis[STARTED]) return globalThis[STARTED]
@@ -40,6 +41,9 @@ function start(options = {}) {
   // Must happen before the app is ready, and before the app takes its single-instance lock.
   const data = process.env.ELECTRON_SESSION_CTL_USER_DATA
   if (data && !options.keepUserData) app.setPath('userData', data)
+
+  const background = backgroundSwitch(app, BrowserWindow)
+  if (options.background ?? process.env.ELECTRON_SESSION_CTL_BACKGROUND === '1') background.afterFirstWindow()
 
   const logs = []
   let seq = 0
@@ -261,6 +265,19 @@ function start(options = {}) {
       w.focus()
       return describeWindow(w)
     },
+    async reveal({ window }) {
+      const w = window === undefined ? windows()[0] : pick(window)
+      await background.leave()
+      if (w?.isMinimized()) w.restore()
+      w?.show()
+      w?.focus()
+      app.focus({ steal: true })
+      return { revealed: w?.id ?? null }
+    },
+    hide() {
+      background.enter()
+      return { hidden: true }
+    },
     close({ window }) {
       const w = pick(window)
       const { id } = w
@@ -388,6 +405,40 @@ function start(options = {}) {
 
   globalThis[STARTED] = { session: name }
   return globalThis[STARTED]
+}
+
+// In the background, the app takes no focus. On macOS it then cannot become the active app, so it is also missing from
+// the Dock and the app switcher. Elsewhere there is no such setting, and its windows are made unable to take the focus.
+function backgroundSwitch(app, BrowserWindow) {
+  const mac = process.platform === 'darwin'
+  let on = false
+  let popup = null
+  const set = (value) => {
+    clearTimeout(popup)
+    on = value
+    if (mac) app.setActivationPolicy(on ? 'prohibited' : 'regular')
+    else for (const window of BrowserWindow.getAllWindows()) window.setFocusable(!on)
+  }
+  app.on('browser-window-created', (_event, window) => {
+    if (on && !mac) window.setFocusable(false)
+  })
+  return {
+    enter: () => set(true),
+    async leave() {
+      set(false)
+      if (mac) await app.dock.show()
+    },
+    // The first window comes to the front, so that the user knows the app is there.
+    afterFirstWindow() {
+      app.once('browser-window-created', (_event, first) => {
+        setImmediate(() => {
+          if (!first.isDestroyed()) first.show()
+          app.focus({ steal: true })
+        })
+        popup = setTimeout(() => set(true), POPUP_MS)
+      })
+    },
+  }
 }
 
 // Native dialogs cannot be reached from the page, so a test says beforehand what the next one returns.

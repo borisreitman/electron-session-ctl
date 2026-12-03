@@ -14,6 +14,7 @@ const HELP = `electron-session-ctl: drive an Electron app from the shell, for in
   sessions                              running apps
   status | windows
   focus | close                         the window named by -w
+  reveal | hide                         bring the app forward to look at it; send it to the background
   snapshot [--text]                     elements on screen, with refs
   find <target> | text
   click <target>
@@ -176,6 +177,10 @@ async function run(argv) {
       return app().focus()
     case 'close':
       return app().close()
+    case 'reveal':
+      return app().reveal()
+    case 'hide':
+      return app().hide()
     case 'screenshot':
       return app().screenshot(args[0] || 'screenshot.png')
     case 'eval':
