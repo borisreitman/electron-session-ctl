@@ -12,11 +12,17 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'esc-test-'))
 process.env.ELECTRON_SESSION_CTL_DIR = path.join(scratch, 'state')
 // A home folder of the tests' own, so that the add-on installed for the user is left alone.
 process.env.HOME = path.join(scratch, 'home')
+process.env.USERPROFILE = process.env.HOME
+process.env.LOCALAPPDATA = path.join(process.env.HOME, 'AppData', 'Local')
 delete process.env.ELECTRON_RUN_AS_NODE
 delete process.env.ELECTRON_SESSION_CTL_SESSION
 delete process.env.ELECTRON_SESSION_CTL_USER_DATA
 // What the line from `addon env` sets, for the tests' home folder, whatever the shell running them has.
-process.env.NODE_OPTIONS = `--require="${path.join(process.env.HOME, '.electron-session-ctl', 'addon', 'auto.js')}"`
+const installed =
+  process.platform === 'win32'
+    ? path.join(process.env.LOCALAPPDATA, 'electron-session-ctl', 'addon', 'auto.js').replace(/\\/g, '/')
+    : path.join(process.env.HOME, '.electron-session-ctl', 'addon', 'auto.js')
+process.env.NODE_OPTIONS = `--require="${installed}"`
 
 const { waitForApp, quit, connect } = require('..')
 const { request, findSession, liveSessions } = require('../cli/session.js')
@@ -63,11 +69,14 @@ test('the app picked up the installed add-on', async () => {
   const { shellLine, ...state } = addon.status()
   assert.deepEqual(state, { path: addon.addonDir(), installed: true, upToDate: true, enabled: true })
   assert.equal((await cli('addon', 'env')).out, `${shellLine}\n`)
-  assert.ok(fs.readFileSync(path.join(sample, '.envrc.example'), 'utf8').endsWith(`\n${shellLine}\n`))
+  if (process.platform !== 'win32') assert.ok(fs.readFileSync(path.join(sample, '.envrc.example'), 'utf8').endsWith(`\n${shellLine}\n`))
   assert.equal(await app.main((_electron) => Boolean(globalThis[Symbol.for('electron-session-ctl.hook')])), true)
   assert.ok(!fs.readFileSync(path.join(sample, 'main.js'), 'utf8').includes('electron-session-ctl'))
   // The shell line, as a shell reads it, enables the add-on.
-  const read = execFileSync('bash', ['-c', `${shellLine}\nprintf %s "$NODE_OPTIONS"`], { env: { HOME: process.env.HOME }, encoding: 'utf8' })
+  const read =
+    process.platform === 'win32'
+      ? execFileSync('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(`$env:NODE_OPTIONS = ''\n${shellLine}\n[Console]::Out.Write($env:NODE_OPTIONS)`, 'utf16le').toString('base64')], { env: process.env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      : execFileSync('bash', ['-c', `${shellLine}\nprintf %s "$NODE_OPTIONS"`], { env: { HOME: process.env.HOME }, encoding: 'utf8' })
   assert.equal(read.trim(), process.env.NODE_OPTIONS)
 })
 

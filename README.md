@@ -20,8 +20,8 @@ you / test / agent --> CLI (Node) --local socket--> hook in the app's main proce
 
 ## Requirements
 
-Node 20 or later, and an Electron app. Tried on macOS with Node 20 and Electron 45. Linux and Windows have not been
-tried.
+Node 20 or later, and an Electron app. Tried on macOS with Node 20 and Electron 45, and on Windows 11 with Node 22.
+Linux has not been tried. The examples use a Unix shell; for Windows, see [On Windows](#on-windows).
 
 ## How to use
 
@@ -34,6 +34,21 @@ cp doc/electron-session-ctl ~/bin/ && chmod +x ~/bin/electron-session-ctl    # ~
 ```
 
 Without the copy, write `node ~/work/electron-session-ctl/cli/cli.js` for `electron-session-ctl`.
+
+#### On Windows
+
+The same commands work, with these differences. Copy the repository to the machine, then in PowerShell:
+
+```powershell
+cd $env:USERPROFILE\Downloads\electron-session-ctl
+copy doc\electron-session-ctl.cmd "$env:LOCALAPPDATA\Microsoft\WindowsApps\"   # a folder on your PATH
+electron-session-ctl addon install       # copies the hook to %LOCALAPPDATA%\electron-session-ctl\addon
+Add-Content $PROFILE (electron-session-ctl addon env)                          # or run the line in one shell only
+```
+
+`addon env` prints a PowerShell line there. The wrapper looks for the repository in
+`%USERPROFILE%\Downloads\electron-session-ctl`; set `ELECTRON_SESSION_CTL_ROOT` if it is elsewhere. The app and the
+commands must run as the same user. An SSH shell has no desktop, so start the app from the desktop session.
 
 ### 2. Install the add-on, once
 
@@ -150,7 +165,7 @@ For tests in Node, see [From Node tests](#from-node-tests). To replace repeated 
 
 | Command | What it does |
 |---|---|
-| `addon install` | copy the hook to `~/.electron-session-ctl/addon`, replacing an older one |
+| `addon install` | copy the hook to `~/.electron-session-ctl/addon` (Windows: `%LOCALAPPDATA%\electron-session-ctl\addon`), replacing an older one |
 | `addon env` | print the line for your shell profile |
 | `addon status` | whether it is `installed`, `upToDate` with this repository, and `enabled` in this shell |
 | `addon uninstall` | remove it; apps then start without it |
@@ -187,7 +202,12 @@ main process (after `'use strict'`, if the file has it):
 ```js
 {
   const builtin = (name) => process.getBuiltinModule(name)
-  const addon = builtin('path').join(builtin('os').homedir(), '.electron-session-ctl', 'addon', 'index.js')
+  const home = builtin('os').homedir()
+  const base =
+    process.platform === 'win32'
+      ? builtin('path').join(process.env.LOCALAPPDATA || builtin('path').join(home, 'AppData', 'Local'), 'electron-session-ctl')
+      : builtin('path').join(home, '.electron-session-ctl')
+  const addon = builtin('path').join(base, 'addon', 'index.js')
   if (builtin('fs').existsSync(addon)) builtin('module').createRequire(addon)(addon).start({ allowPackaged: true })
 }
 ```
