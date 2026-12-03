@@ -16,7 +16,7 @@ you / test / agent --> CLI (Node) --local socket--> hook in the app's main proce
 
 ## License
 
-[GNU GPL v3](LICENSE) or later.
+[MIT](LICENSE).
 
 ## Requirements
 

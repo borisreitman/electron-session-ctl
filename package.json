@@ -2,7 +2,7 @@
   "name": "electron-session-ctl",
   "version": "0.1.0",
   "private": true,
-  "license": "GPL-3.0-or-later",
+  "license": "MIT",
   "description": "Drive an Electron app from the shell, for integration tests",
   "bin": {
     "electron-session-ctl": "./cli/cli.js"
