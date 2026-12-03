@@ -123,6 +123,7 @@ electron-session-ctl -w "Sample note" close
 
 ```bash
 electron-session-ctl quit                       # or close the app yourself
+electron-session-ctl quit --all                 # every running app
 ```
 
 With two apps running, add `-s <session>` to each command ([Several apps](#several-apps)).
@@ -270,6 +271,21 @@ electron-session-ctl -s myapp-i click testid:save         # a unique beginning i
 - Two copies that share a user data folder may not both start, if the app allows only one instance. Give one of them
   [other data](#how-an-app-picks-it-up).
 
+### Stopping several
+
+```bash
+electron-session-ctl sessions                             # what is running
+electron-session-ctl quit myapp-dev myapp-inst            # these two
+electron-session-ctl quit --all                           # every one
+```
+
+Each app is asked to exit, and killed if it is still there after `--timeout` (10 s). They are stopped at the same time,
+and the answer lists each, with whether it was `killed`. A name is a unique beginning, as with `-s`; if one fits no app,
+or several, nothing is stopped. Names and `--all` ignore `$ELECTRON_SESSION_CTL_SESSION`, and are not combined with `-s`.
+Only apps in `sessions`, which run the hook, are stopped.
+
+In Node, `quitSeveral(['myapp-dev', 'myapp-inst'])` does the same, and `quitSeveral()` stops all.
+
 ### ELECTRON_SESSION_CTL_SESSION
 
 This environment variable holds a session name. It is read in two places:
@@ -305,6 +321,7 @@ For one project, put the `export` line in its `.envrc`, as
 |---|---|
 | `addon install\|env\|status\|uninstall` | [the add-on](#the-add-on) |
 | `quit`, `sessions` | stop it (killed after `--timeout`, 10 s); list running apps |
+| `quit <name>...`, `quit --all` | stop [the apps named](#stopping-several), or every running one |
 | `status`, `windows` | app, versions, windows |
 | `focus`, `close` | bring a window to the front; close it as its close button would |
 | `reveal`, `hide` | bring an app that is [in the background](#running-in-the-background) forward; send it back |

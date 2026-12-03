@@ -4,7 +4,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const { CtlError, stateDir, findSession, request, alive } = require('./session.js')
+const { CtlError, stateDir, findSession, liveSessions, request, alive } = require('./session.js')
 
 const TIMED_OUT = 124
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -117,9 +117,22 @@ function waitForApp({ session, window, timeout = 30 } = {}) {
 }
 
 /** Ask the app to quit; kill it if it stays. */
-async function quit(name, { timeout = 10 } = {}) {
-  const session = findSession(name)
-  await request(session, 'quit').catch(() => {})
+const quit = async (name, options) => stop(findSession(name), options)
+
+/** Quit the apps named, or with no list, all that are running. A name that fits none stops nothing. */
+async function quitSeveral(names, options) {
+  const found = names ? names.map((name) => findSession(name)) : liveSessions()
+  const sessions = [...new Map(found.map((s) => [s.name, s])).values()]
+  // At once, so that one slow app does not hold up the rest.
+  const results = await Promise.allSettled(sessions.map((s) => stop(s, options)))
+  const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${sessions[i].name}: ${r.reason.message}`] : []))
+  if (failed.length) throw new CtlError(`Could not quit ${failed.join('; ')}`)
+  return results.map((r) => r.value)
+}
+
+async function stop(session, { timeout = 10 } = {}) {
+  // Not awaited: an app too busy to answer is killed after `timeout` all the same.
+  request(session, 'quit', {}, Math.max(timeout, 1) * 1000).catch(() => {})
   let killed = false
   try {
     await waitFor(() => !alive(session.pid), { timeout })
@@ -133,4 +146,4 @@ async function quit(name, { timeout = 10 } = {}) {
   return { quit: session.name, killed }
 }
 
-module.exports = { App, connect, waitForApp, quit, waitFor }
+module.exports = { App, connect, waitForApp, quit, quitSeveral, waitFor }

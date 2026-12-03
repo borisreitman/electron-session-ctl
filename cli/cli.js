@@ -2,7 +2,7 @@
 'use strict'
 
 const { CtlError, findSession, liveSessions } = require('./session.js')
-const { connect, waitForApp, quit, waitFor } = require('./app.js')
+const { connect, waitForApp, quit, quitSeveral, waitFor } = require('./app.js')
 const addon = require('./addon.js')
 const { pluginDirs, listPlugins, runPlugin } = require('./plugins.js')
 
@@ -10,7 +10,8 @@ const HELP = `electron-session-ctl: drive an Electron app from the shell, for in
 
   addon install | uninstall | status    the hook, in ~/.electron-session-ctl/addon
   addon env                             the line for your shell profile, so that apps load it
-  quit [--timeout S]
+  quit [--timeout S]                    stop the app: asked to exit, killed if it stays
+  quit <name>... | quit --all           stop the apps named, or every running one
   sessions                              running apps
   status | windows
   focus | close                         the window named by -w
@@ -48,7 +49,7 @@ Targets: a ref (w1d1e4), testid:X, id:X, text:X, css:SELECTOR, or a bare test id
 Use -- before text that starts with a dash.`
 
 const VALUE = new Set(['session', 'window', 'plugin-dir', 'timeout', 'text', 'target', 'since'])
-const FLAG = new Set(['append', 'submit', 'focused', 'gone', 'main', 'cancel', 'help'])
+const FLAG = new Set(['all', 'append', 'submit', 'focused', 'gone', 'main', 'cancel', 'help'])
 const SHORT = { '-s': '--session', '-w': '--window', '-h': '--help' }
 
 function parse(argv) {
@@ -107,6 +108,8 @@ async function run(argv) {
   const session = options.session || process.env.ELECTRON_SESSION_CTL_SESSION
   const app = () => connect({ session, window: options.window })
 
+  if (options.all && command !== 'quit') throw new CtlError('--all goes with quit only')
+
   if (!command || command === 'help' || options.help) return { help: HELP }
 
   if (command.startsWith('plugin.') || command === 'plugins') {
@@ -128,8 +131,14 @@ async function run(argv) {
       if (!['install', 'uninstall', 'status'].includes(args[0])) throw new CtlError('usage: addon install|uninstall|status|env')
       return addon[args[0]]()
     }
-    case 'quit':
-      return quit(session, { timeout: seconds(options.timeout, 10) })
+    case 'quit': {
+      const timeout = seconds(options.timeout, 10)
+      // Names and --all say which apps, so $ELECTRON_SESSION_CTL_SESSION does not count with them.
+      if ((options.all && args.length) || (options.session && (options.all || args.length)))
+        throw new CtlError('usage: quit [-s NAME] | quit <name>... | quit --all')
+      if (options.all) return quitSeveral(undefined, { timeout })
+      return args.length ? quitSeveral(args, { timeout }) : quit(session, { timeout })
+    }
     case 'sessions':
       return liveSessions().map(({ socket, token, ...shown }) => shown)
     case 'status':

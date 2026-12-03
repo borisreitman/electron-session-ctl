@@ -382,6 +382,47 @@ test('a shell without the line leaves apps alone', async () => {
   child.kill()
 })
 
+test('several apps are quit by name or all at once, and a busy one is killed', async () => {
+  // A state folder of their own, so that --all leaves the other tests' app alone.
+  const shared = process.env.ELECTRON_SESSION_CTL_DIR
+  process.env.ELECTRON_SESSION_CTL_DIR = path.join(scratch, 'several')
+  try {
+    const apps = {}
+    for (const name of ['one', 'two', 'three', 'busy']) {
+      start(electron, [sample], { ELECTRON_SESSION_CTL_SESSION: name })
+      apps[name] = await waitForApp({ session: name })
+    }
+    const run = (...args) =>
+      new Promise((resolve) => {
+        const env = { ...process.env, ELECTRON_SESSION_CTL_SESSION: 'two' }
+        execFile(process.execPath, [path.join(root, 'cli', 'cli.js'), ...args], { env }, (_e, out) => resolve(JSON.parse(out)))
+      })
+    const names = () => liveSessions().map((s) => s.name).sort()
+
+    assert.match((await run('quit', 'one', 'nobody')).error, /No running session 'nobody'/)
+    assert.match((await run('quit', 'one', '--all')).error, /usage/)
+    assert.match((await run('status', '--all')).error, /quit only/)
+    assert.deepEqual(names(), ['busy', 'one', 'three', 'two'])
+
+    assert.deepEqual(await run('quit', 'on', 'one'), [{ quit: 'one', killed: false }])
+    assert.deepEqual(names(), ['busy', 'three', 'two'])
+    // With no name, the selected app, as for other commands.
+    assert.deepEqual(await run('quit'), { quit: 'two', killed: false })
+    assert.deepEqual(names(), ['busy', 'three'])
+
+    await apps.busy.main(() => void setTimeout(() => { for (;;); }, 100))
+    await pause(500)
+    const began = Date.now()
+    const all = await run('quit', '--all', '--timeout', '2')
+    assert.deepEqual(all.sort((a, b) => a.quit.localeCompare(b.quit)), [{ quit: 'busy', killed: true }, { quit: 'three', killed: false }])
+    assert.ok(Date.now() - began < 10000)
+    assert.deepEqual(names(), [])
+    assert.deepEqual(await run('quit', '--all'), [])
+  } finally {
+    process.env.ELECTRON_SESSION_CTL_DIR = shared
+  }
+})
+
 test('quit ends the app, and an uninstalled add-on leaves the shell line harmless', async () => {
   assert.deepEqual(await quit('test'), { quit: 'test', killed: false })
   assert.throws(() => findSession('test'), /No running session/)
